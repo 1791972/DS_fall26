@@ -87,10 +87,10 @@ class RecommenderSystem:
 
     # ---- parámetros Fase 3 (probad combinaciones en Gradescope)
     VECINOS_EXTREMO = 60      # vecinos del origen, del destino (y del punto medio)
-    VECINOS_GRAFO = 5         # aristas por nodo en el grafo de candidatos
+    VECINOS_GRAFO = 8         # aristas por nodo en el grafo de candidatos
     USAR_PUNTO_MEDIO = True   # añadir también vecinos del punto medio
     SOLO_CON_PROMPT = True    # los pasos intermedios deben tener prompt real
-    USAR_TEXTO = False        # pesos del grafo con text_embedding en vez de image_embedding
+    USAR_TEXTO = True        # pesos del grafo con text_embedding en vez de image_embedding
     CAMINO_CON_PESOS = True   # True: Dijkstra con peso 1-coseno; False: mínimo nº de saltos
 
     def __init__(self, vectors_path: str, image_data=None, image_id=None):
