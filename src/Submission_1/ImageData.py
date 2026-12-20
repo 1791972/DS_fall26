@@ -50,23 +50,23 @@ Mètodes a implementar:
         Retorna una tupla (width, height) amb les dimensions de la imatge.
 
 Notes:
-    - Utilitzeu la llibreria PIL/Pillow per llegir metadades:
-      img = Image.open(file)
-      metadata = img.text
+    - Les metadades es llegeixen amb cfg.read_png_metadata()
     - Si un camp no existeix, retorneu "None" (string)
-    - Les dimensions es llegeixen amb img.width i img.height
+    - Les dimensions es llegeixen amb cfg.get_png_dimensions() (capçalera IHDR)
     - Tots els camps de metadades es guarden com a strings
 """
 
 
 import os
 import cfg
-from PIL import Image
 
 
 class ImageData:
     def __init__(self):
         self.data = {}
+        # Se incrementa en cada cambio. SearchMetadata lo usa para saber
+        # cuándo tiene que reconstruir su índice.
+        self.version = 0
 
     def __len__(self):
         return len(self.data)
@@ -94,11 +94,13 @@ class ImageData:
         if os.path.isabs(file):
             file = cfg.get_canonical_pathfile(file)
         self.data[uuid] = {'file': file, 'metadata': {}, 'dimensions': (None, None), 'loaded': False}
+        self.version += 1
 
     def remove_image(self, uuid: str) -> None:
         """Elimina la imatge i totes les seves metadades de la col·lecció."""
 
-        self.data.pop(uuid, None)
+        if self.data.pop(uuid, None) is not None:
+            self.version += 1
 
     def get_filename(self, uuid: str) -> str:
         """Retorna el path guardat de l'arxiu de la imatge (None si no existeix)."""
@@ -129,12 +131,10 @@ class ImageData:
             entrada['dimensions'] = (None, None)
         else:
             entrada['metadata'] = metadatos
-            try:
-                with Image.open(ruta) as imagen:
-                    entrada['dimensions'] = (imagen.width, imagen.height)
-            except Exception:
-                entrada['dimensions'] = (None, None)
+            # Solo lee la cabecera IHDR del PNG (más rápido que abrirlo con PIL)
+            entrada['dimensions'] = cfg.get_png_dimensions(ruta)
         entrada['loaded'] = True
+        self.version += 1
 
     def _obtener_campo(self, uuid: str, campo: str) -> str:
         if uuid not in self.data:
