@@ -86,7 +86,7 @@ class RecommenderSystem:
     MIN_CLUSTERS = 2          # clústeres mínimos a visitar
 
     # ---- parámetros Fase 3 (probad combinaciones en Gradescope)
-    VECINOS_EXTREMO = 100      # vecinos del origen, del destino (y del punto medio)
+    VECINOS_EXTREMO = 40      # vecinos del origen, del destino (y del punto medio)
     VECINOS_GRAFO = 8         # aristas por nodo en el grafo de candidatos
     USAR_PUNTO_MEDIO = True   # añadir también vecinos del punto medio
     SOLO_CON_PROMPT = True    # los pasos intermedios deben tener prompt real
