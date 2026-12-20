@@ -56,26 +56,70 @@ Notes:
 
 
 class SearchMetadata:
+    """Optimització 2n lliurament:
+    Per a cada camp es construeix UNA vegada un índex  valor_distint -> [uuids].
+    Moltes imatges comparteixen valor ("None", models, dates, prompts repetits...),
+    així que la subcadena només es busca als valors distints, no a les 10.000
+    imatges. A més, el resultat de cada cerca es guarda en una memòria cau.
+    Si ImageData canvia (afegir/esborrar/recarregar), l'índex es reconstrueix."""
+
     def __init__(self, image_data):
         self.image_data = image_data
+        self.indices = {}           # nombre del campo -> (valores distintos, listas de uuids)
+        self.cache = {}             # (nombre del campo, sub) -> tupla de uuids
+        self.version_vista = None
 
     def __str__(self):
         return "SearchMetadata(" + str(len(self.image_data)) + " imatges)"
 
-    def _buscar(self, obtener, sub: str) -> list:
-        """Retorna els UUID per als quals getter(uuid) conté la subcadena 'sub'."""
+    def _version_actual(self):
+        return (getattr(self.image_data, "version", None), len(self.image_data))
 
-        resultado = []
-        if sub is None:
-            return resultado
-        sub = str(sub)
+    def _construir_indice(self, obtener):
+        """Agrupa las imágenes por el valor del campo: valor -> [uuids]."""
 
+        grupos = {}
         for uuid in self.image_data.get_uuids():
             if not self.image_data.is_loaded(uuid):
                 self.image_data.load_metadata(uuid)
             valor = obtener(uuid)
-            if valor is not None and str(valor).find(sub) != -1:
-                resultado.append(uuid)
+            if valor is None:
+                continue
+            valor = str(valor)
+            if valor in grupos:
+                grupos[valor].append(uuid)
+            else:
+                grupos[valor] = [uuid]
+        return (list(grupos.keys()), list(grupos.values()))
+
+    def _buscar(self, obtener, sub: str) -> list:
+        """Retorna els UUID per als quals obtener(uuid) conté la subcadena 'sub'."""
+
+        if sub is None:
+            return []
+        sub = str(sub)
+
+        # Si ImageData ha cambiado, tiramos índices y caché
+        if self._version_actual() != self.version_vista:
+            self.indices = {}
+            self.cache = {}
+
+        campo = obtener.__name__            # 'get_prompt', 'get_model', ...
+        clave = (campo, sub)
+        if clave in self.cache:
+            return list(self.cache[clave])
+
+        if campo not in self.indices:
+            self.indices[campo] = self._construir_indice(obtener)
+            self.version_vista = self._version_actual()   # load_metadata puede haberla cambiado
+        valores, grupos = self.indices[campo]
+
+        resultado = []
+        for i in range(len(valores)):
+            if valores[i].find(sub) != -1:
+                resultado.extend(grupos[i])
+
+        self.cache[clave] = tuple(resultado)
         return resultado
 
     def prompt(self, sub: str) -> list:
