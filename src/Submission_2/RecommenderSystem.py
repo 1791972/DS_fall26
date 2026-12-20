@@ -132,17 +132,17 @@ class RecommenderSystem:
 
         # 1) UUIDs que ha generado ImageID
         if self.image_id is not None:
-            mapa = getattr(self.image_id, 'uuid_archivo', None)
+            mapa = getattr(self.image_id, '_uuid_to_file', None)
             if isinstance(mapa, dict):
                 for uuid, ruta in mapa.items():
                     enlazar(uuid, ruta)
 
         # 2) UUIDs que hay en ImageData
         if self.image_data is not None:
-            datos = getattr(self.image_data, 'datos', None)
+            datos = getattr(self.image_data, 'data', None)
             if isinstance(datos, dict):
                 for uuid, entrada in datos.items():
-                    i = enlazar(uuid, entrada['archivo'])
+                    i = enlazar(uuid, entrada['file'])
                     if i is not None:
                         self.indice_a_uuid_datos[i] = uuid
 
@@ -278,9 +278,16 @@ class RecommenderSystem:
         if not self.preprocesado:
             self.preprocess()
 
+        # Si la consulta es un nombre de archivo (clave de clip_vectors, que ya
+        # es un UUID), devolvemos nombres de archivo; si es un UUID de ImageID,
+        # devolvemos UUIDs de ImageID. Así siempre son comparables.
+        consulta_es_nombre = nombre_sin_extension(query_uuid) in self.indice_nombre
         resultado = []
         for i in self._vecinos_ivf(indice, k):
-            resultado.append(self.indice_a_uuid[i] or self.nombres[i])
+            if consulta_es_nombre or self.indice_a_uuid[i] is None:
+                resultado.append(self.nombres[i])
+            else:
+                resultado.append(self.indice_a_uuid[i])
         self.cache_similares[clave] = resultado
         return Gallery(resultado)
 
@@ -292,8 +299,12 @@ class RecommenderSystem:
         prompt = "None"
         if self.image_data is not None:
             uuid = self.indice_a_uuid_datos[i] or self.indice_a_uuid[i]
-            if uuid in self.image_data.datos:
+            if uuid in self.image_data.data:
+                if not self.image_data.is_loaded(uuid):
+                    self.image_data.load_metadata(uuid)
                 prompt = self.image_data.get_prompt(uuid)
+                if prompt is None:
+                    prompt = "None"
         else:
             try:
                 import cfg
